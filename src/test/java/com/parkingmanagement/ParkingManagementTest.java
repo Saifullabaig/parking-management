@@ -15,11 +15,16 @@ import java.util.Scanner;
 
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
 import com.parkingmanagement.service.ParkingManagementService;
 
-/** Console-level behaviour: lot sizing and running a whole session from piped input. */
+/**
+ * Console-level behaviour of {@link ParkingManagement}: lot sizing and running a whole
+ * session from piped input. {@code System.in}/{@code System.out} are swapped per test
+ * and restored afterwards; the shared static car list is cleared first.
+ */
 class ParkingManagementTest {
 
     private final InputStream originalIn = System.in;
@@ -43,6 +48,7 @@ class ParkingManagementTest {
     }
 
     @Test
+    @DisplayName("Lot size prompt rejects non-numeric, negative and zero input, then accepts 4")
     void slotRegistrationRetriesAfterInvalidAndNonPositiveInput() {
         assertTrue(ParkingManagement.slotRegistration(new Scanner("abc -2 0 4")));
         assertEquals(4, ParkingManagementService.slotSize);
@@ -50,11 +56,13 @@ class ParkingManagementTest {
     }
 
     @Test
+    @DisplayName("Lot size prompt returns false when input ends")
     void slotRegistrationReportsEndOfInput() {
         assertFalse(ParkingManagement.slotRegistration(new Scanner("")));
     }
 
     @Test
+    @DisplayName("A piped session runs every command in order and ends at end of input")
     void pipedSessionIsProcessedAndEndOfInputTerminates() {
         // Regression: separate readers on System.in swallowed piped input, and
         // end of input made the menu loop spin forever.

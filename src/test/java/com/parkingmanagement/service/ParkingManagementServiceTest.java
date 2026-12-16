@@ -7,16 +7,25 @@ import com.parkingmanagement.exception.ParkingSlotFullException;
 import com.parkingmanagement.model.ParkedCars;
 import com.parkingmanagement.service.ParkingManagementService;
 import org.junit.jupiter.api.Assertions;
+import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 
+/**
+ * Unit tests for {@link ParkingManagementService} operations other than full
+ * console-driven registration (see {@link RegistrationTest}).
+ *
+ * <p>Caveat: the service keeps its car list and lot size in static fields, and several
+ * tests here add cars without clearing the list first, so they rely on the static
+ * state left by earlier tests. Assertions are written so they hold regardless of order.
+ */
 public class ParkingManagementServiceTest {
 
     private ParkingManagementService parkingManagementService = new ParkingManagementService();
 
-    // test for adding the register car and checking the input list
     @Test
+    @DisplayName("Shared parking list holds the cars added to it")
     public void registrationTests(){
         ParkingManagementService.parkingList.clear();
         ParkingManagementService.parkingList.add(new ParkedCars("KA-07-2913","blue",1));
@@ -25,8 +34,8 @@ public class ParkingManagementServiceTest {
         assertEquals(3,ParkingManagementService.parkingList.size());
     }
 
-    // test for the checking the exception thrown at time of slot if full
     @Test
+    @DisplayName("registration() throws ParkingSlotFullException when cars already fill the lot")
     public void registrationTestsException() throws ParkingSlotFullException{
         ParkingManagementService.slotSize = 2;
         ParkingManagementService.parkingList.add(new ParkedCars("KA-07-2913","blue",1));
@@ -37,15 +46,15 @@ public class ParkingManagementServiceTest {
         });
     }
 
-    // test for getting the first nearest slot when there is no parked vechile
     @Test
+    @DisplayName("getSlot() returns a slot number for a lot with free slots")
     public void testSlotsNumber(){
         ParkingManagementService.slotSize = 2;
         Assertions.assertNotNull(parkingManagementService.getSlot());
     }
 
-    //test for the getting 0 as no slot available
     @Test
+    @DisplayName("getSlot() returns 0 when every slot is occupied")
     public void testNoSlotNumber(){
         ParkingManagementService.slotSize = 1;
         ParkingManagementService parkingManage = new ParkingManagementService();
@@ -53,8 +62,8 @@ public class ParkingManagementServiceTest {
         assertEquals(0,parkingManage.getSlot());
     }
 
-    //test for the updation of status of the parking slots as booked
     @Test
+    @DisplayName("updateStatus() marks a 1-based slot occupied at index slot - 1")
     public void testUpdationSlotsPick(){
         ParkingManagementService.slotSize = 1;
         ParkingManagementService parkingManage = new ParkingManagementService();
@@ -62,8 +71,8 @@ public class ParkingManagementServiceTest {
         assertEquals(true,parkingManage.parkingStatus[0]);
     }
 
-    //test for the updation of status of the parking slots as free
     @Test
+    @DisplayName("updateStatus() marks a 1-based slot free")
     public void testUpdationSlotsFree(){
         ParkingManagementService.slotSize = 1;
         ParkingManagementService parkingManage = new ParkingManagementService();
@@ -71,8 +80,8 @@ public class ParkingManagementServiceTest {
         assertEquals(false,parkingManage.parkingStatus[0]);
     }
 
-    //for pickup the car from lobby test
     @Test
+    @DisplayName("pickUp() removes the matching car from the shared list")
     public void testPickingCar() throws CarNotFoundException, ParkingLotEmptyException {
         ParkingManagementService.slotSize = 2;
         ParkingManagementService park = new ParkingManagementService();
@@ -83,8 +92,8 @@ public class ParkingManagementServiceTest {
         assertEquals(1,ParkingManagementService.parkingList.size());
     }
 
-    //for pickup the car from lobby test that throws exception for carnot found
     @Test
+    @DisplayName("pickUp() throws CarNotFoundException for an unknown number plate")
     public void testPickingCarNotFound() throws CarNotFoundException, ParkingLotEmptyException {
         ParkingManagementService.slotSize = 2;
         ParkingManagementService park = new ParkingManagementService();
@@ -95,8 +104,8 @@ public class ParkingManagementServiceTest {
         });
     }
 
-    //for pickup the car from lobby test that throws exception for lobby is empty
     @Test
+    @DisplayName("pickUp() throws ParkingLotEmptyException when no cars are parked")
     public void testPickingCarFromEmptyLobby() throws CarNotFoundException, ParkingLotEmptyException {
         ParkingManagementService.slotSize = 2;
         ParkingManagementService park = new ParkingManagementService();
@@ -106,8 +115,8 @@ public class ParkingManagementServiceTest {
         });
     }
 
-    // test for the getCarsByColour for wrong colours
     @Test
+    @DisplayName("getCarsByColour() throws CarNotFoundException when no car has the colour")
     public void testgetCarsByColourException(){
         ParkingManagementService.slotSize = 2;
         ParkingManagementService park = new ParkingManagementService();
@@ -118,8 +127,8 @@ public class ParkingManagementServiceTest {
         });
     }
 
-    // test for the getCarsByColour for wrong colours
     @Test
+    @DisplayName("getCarsByColour() succeeds when a car has the colour")
     public void testgetCarsByColour(){
         ParkingManagementService.slotSize = 2;
         ParkingManagementService park = new ParkingManagementService();
@@ -130,8 +139,8 @@ public class ParkingManagementServiceTest {
         });
     }
 
-    // test for slot number whn car found
     @Test
+    @DisplayName("getSlotByCarNumber() succeeds for a parked car")
     public void testgetSlotByCarNumber() throws Exception {
         ParkingManagementService.slotSize = 2;
         ParkingManagementService park = new ParkingManagementService();
@@ -144,6 +153,8 @@ public class ParkingManagementServiceTest {
     }
 
     @Test
+    @DisplayName("getSlotByCarNumber() reports an unknown number plate as NullPointerException")
+    // Pins current behaviour: a miss surfaces as NullPointerException, not CarNotFoundException.
     public void testgetSlotByCarNumberException() throws Exception {
         ParkingManagementService.slotSize = 2;
         ParkingManagementService park = new ParkingManagementService();
@@ -155,8 +166,8 @@ public class ParkingManagementServiceTest {
         });
     }
 
-    // test for the getSlotsByColour for wrong colours
     @Test
+    @DisplayName("getSlotsByCarColour() throws CarNotFoundException when no car has the colour")
     public void getSlotsByColourException(){
         ParkingManagementService.slotSize = 2;
         ParkingManagementService park = new ParkingManagementService();
@@ -167,8 +178,9 @@ public class ParkingManagementServiceTest {
         });
     }
 
-    // test for the getCarsByColour for wrong colours
     @Test
+    @DisplayName("Colour lookup succeeds when a car has the colour")
+    // Note: despite its name, this test calls getCarsByColour(), not getSlotsByCarColour().
     public void getSlotsByColour(){
         ParkingManagementService.slotSize = 2;
         ParkingManagementService park = new ParkingManagementService();

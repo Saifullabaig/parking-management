@@ -9,13 +9,17 @@ import java.util.NoSuchElementException;
 import java.util.Scanner;
 
 import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
 import com.parkingmanagement.exception.CarNotFoundException;
 import com.parkingmanagement.exception.ParkingLotEmptyException;
 import com.parkingmanagement.exception.ParkingSlotFullException;
 
-/** Exercises registration() end to end through its Scanner input. */
+/**
+ * Exercises {@link ParkingManagementService#registration()} end to end through its
+ * Scanner input. The shared static car list is cleared before each test.
+ */
 class RegistrationTest {
 
     @BeforeEach
@@ -29,6 +33,7 @@ class RegistrationTest {
     }
 
     @Test
+    @DisplayName("Cars are parked in slots 1, 2, ... with plate and colour lower-cased")
     void parksCarsInSequentialSlotsStartingAtOne() throws ParkingSlotFullException {
         ParkingManagementService service = serviceWithInput(3, "KA-01 White\nKA-02 Black\n");
 
@@ -46,6 +51,7 @@ class RegistrationTest {
     }
 
     @Test
+    @DisplayName("A full lot rejects the next car and leaves the list unchanged")
     void refusesToParkWhenLotIsFull() throws ParkingSlotFullException {
         ParkingManagementService service = serviceWithInput(1, "KA-01 white KA-02 black");
         service.registration();
@@ -56,6 +62,7 @@ class RegistrationTest {
     }
 
     @Test
+    @DisplayName("A freed slot is reused before higher slots (lowest free slot first)")
     void reusesLowestFreedSlot() throws Exception {
         ParkingManagementService service = serviceWithInput(3, "a red b blue c green d white");
         service.registration();
@@ -70,6 +77,7 @@ class RegistrationTest {
     }
 
     @Test
+    @DisplayName("End of input mid-registration propagates and records nothing")
     void endOfInputIsNotMisreportedAsFull() {
         // Previously every exception inside registration() became "parking lot is full".
         ParkingManagementService service = serviceWithInput(2, "KA-01");
@@ -79,6 +87,7 @@ class RegistrationTest {
     }
 
     @Test
+    @DisplayName("After the last car leaves, its slot is free and the lot reports empty")
     void pickUpFromEmptyLotAfterLastCarLeaves() throws Exception {
         ParkingManagementService service = serviceWithInput(1, "KA-01 white");
         service.registration();
