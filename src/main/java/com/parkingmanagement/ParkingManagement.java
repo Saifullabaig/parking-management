@@ -3,6 +3,7 @@ package com.parkingmanagement;
 import java.util.ArrayList;
 import java.util.InputMismatchException;
 import java.util.List;
+import java.util.NoSuchElementException;
 import java.util.Scanner;
 
 import com.parkingmanagement.exception.CarNotFoundException;
@@ -17,10 +18,22 @@ public class ParkingManagement {
     public static void main(String[] args) throws Exception {
 
         allEvents = new ArrayList<Integer>();
-        slotRegistration();
+        // One Scanner for all console input: separate readers on System.in each
+        // buffer ahead and swallow input meant for the other when it is piped.
         Scanner scan = new Scanner(System.in);
+        if (!slotRegistration(scan)) {
+            return;
+        }
 
-        ParkingManagementService managementService = new ParkingManagementService();
+        ParkingManagementService managementService = new ParkingManagementService(scan);
+        try {
+            run(scan, managementService);
+        } catch (NoSuchElementException endOfInput) {
+            // Input closed (end of file / Ctrl-D): stop instead of looping forever.
+        }
+    }
+
+    private static void run(Scanner scan, ParkingManagementService managementService) {
         int token = 0;
         while (true) {
             System.out.println(".................................");
@@ -36,8 +49,6 @@ public class ParkingManagement {
             } catch (InputMismatchException imp) {
                 System.out.println("Please Enter a valid number");
                 break;
-            } catch (Exception ee) {
-                System.out.println(ee.getMessage());
             }
             switch (token) {
                 case 1:
@@ -102,19 +113,30 @@ public class ParkingManagement {
         }
     }
 
-    public static void slotRegistration() {
-
-        Scanner scan = new Scanner(System.in);
-        System.out.println("Enter the number of parking lots");
-        try {
-            int slotList = scan.nextInt();
-            ParkingManagementService.slotSize = slotList;
-            System.out.println("Sucessfully created " + slotList + " parking lots");
-//			scan.close();
-        } catch (Exception ee) {
-            System.out.println("Please enter a valid number");
-            slotRegistration();
+    /**
+     * Reads the lot size, re-prompting on non-numeric input.
+     *
+     * @return false if input ended before a valid size was entered
+     */
+    public static boolean slotRegistration(Scanner scan) {
+        while (true) {
+            System.out.println("Enter the number of parking lots");
+            try {
+                int slotList = scan.nextInt();
+                if (slotList < 1) {
+                    // A negative size would crash when the slot array is allocated.
+                    System.out.println("Please enter a valid number");
+                    continue;
+                }
+                ParkingManagementService.slotSize = slotList;
+                System.out.println("Successfully created " + slotList + " parking lots");
+                return true;
+            } catch (InputMismatchException ee) {
+                System.out.println("Please enter a valid number");
+                scan.next(); // discard the bad token so the retry reads fresh input
+            } catch (NoSuchElementException endOfInput) {
+                return false;
+            }
         }
-
     }
 }

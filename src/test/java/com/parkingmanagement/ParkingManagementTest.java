@@ -1,0 +1,74 @@
+package com.parkingmanagement;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertTimeoutPreemptively;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+import java.io.ByteArrayInputStream;
+import java.io.ByteArrayOutputStream;
+import java.io.InputStream;
+import java.io.PrintStream;
+import java.nio.charset.StandardCharsets;
+import java.time.Duration;
+import java.util.Scanner;
+
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+
+import com.parkingmanagement.service.ParkingManagementService;
+
+/** Console-level behaviour: lot sizing and running a whole session from piped input. */
+class ParkingManagementTest {
+
+    private final InputStream originalIn = System.in;
+    private final PrintStream originalOut = System.out;
+    private final ByteArrayOutputStream captured = new ByteArrayOutputStream();
+
+    @BeforeEach
+    void captureConsole() {
+        ParkingManagementService.parkingList.clear();
+        System.setOut(new PrintStream(captured, true, StandardCharsets.UTF_8));
+    }
+
+    @AfterEach
+    void restoreConsole() {
+        System.setIn(originalIn);
+        System.setOut(originalOut);
+    }
+
+    private String output() {
+        return captured.toString(StandardCharsets.UTF_8);
+    }
+
+    @Test
+    void slotRegistrationRetriesAfterInvalidAndNonPositiveInput() {
+        assertTrue(ParkingManagement.slotRegistration(new Scanner("abc -2 0 4")));
+        assertEquals(4, ParkingManagementService.slotSize);
+        assertEquals(3, output().split("Please enter a valid number", -1).length - 1);
+    }
+
+    @Test
+    void slotRegistrationReportsEndOfInput() {
+        assertFalse(ParkingManagement.slotRegistration(new Scanner("")));
+    }
+
+    @Test
+    void pipedSessionIsProcessedAndEndOfInputTerminates() {
+        // Regression: separate readers on System.in swallowed piped input, and
+        // end of input made the menu loop spin forever.
+        String session = "2\n1\nKA-01 white\n1\nKA-02 black\n3\n4\nka-02\n2\nKA-01\n";
+        System.setIn(new ByteArrayInputStream(session.getBytes(StandardCharsets.UTF_8)));
+
+        assertTimeoutPreemptively(Duration.ofSeconds(5), () -> ParkingManagement.main(new String[0]));
+
+        String out = output();
+        assertTrue(out.contains("Successfully created 2 parking lots"), out);
+        assertTrue(out.contains("Slot Number=1"), out);
+        assertTrue(out.contains("Slot Number=2"), out);
+        assertTrue(out.contains("Car is parked in slot number 2"), out);
+        assertTrue(out.contains("Leave 1"), out);
+        assertEquals(1, ParkingManagementService.parkingList.size());
+    }
+}

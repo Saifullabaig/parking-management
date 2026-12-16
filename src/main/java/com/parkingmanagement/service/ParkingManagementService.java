@@ -1,10 +1,8 @@
 package com.parkingmanagement.service;
 
-import java.io.BufferedReader;
-import java.io.IOException;
-import java.io.InputStreamReader;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Scanner;
 import java.util.stream.Collectors;
 
 import com.parkingmanagement.exception.CarNotFoundException;
@@ -15,33 +13,38 @@ import com.parkingmanagement.model.ParkedCars;
 public class ParkingManagementService {
 
 	public static List<ParkedCars> parkingList = new ArrayList<ParkedCars>();
-	InputStreamReader r = new InputStreamReader(System.in);
-	BufferedReader br = new BufferedReader(r);
 	public static int slotSize;
 	public boolean[] parkingStatus = new boolean[slotSize];
 	public static int slotNum;
 
+	// Shared with the console loop: two buffered readers on System.in each
+	// grab input meant for the other, which breaks piped/redirected input.
+	private final Scanner in;
+
+	public ParkingManagementService() {
+		this(new Scanner(System.in));
+	}
+
+	public ParkingManagementService(Scanner in) {
+		this.in = in;
+	}
+
 	// 1. Registration Function
+	// Throws java.util.NoSuchElementException if input ends mid-registration;
+	// previously any error (including end of input) was misreported as "full".
 	public void registration() throws ParkingSlotFullException {
-		try {
-			if (parkingList.size() < slotSize) {
-
-				System.out.println("Enter car number:");
-				String number = br.readLine().toLowerCase();
-				System.out.println("Enter car colour:");
-				String colour = br.readLine().toLowerCase();
-
-				ParkedCars parkedcar = new ParkedCars(number, colour, getSlot());
-				parkingList.add(parkedcar);
-				updateStatus(getSlot(), true);
-				System.out.println(parkedcar);
-
-			} else {
-				throw new ParkingSlotFullException("Sorry, parking lot is full");
-			}
-		} catch (Exception ee) {
+		if (parkingList.size() >= slotSize) {
 			throw new ParkingSlotFullException("Sorry, parking lot is full");
 		}
+		System.out.println("Enter car number:");
+		String number = in.next().toLowerCase();
+		System.out.println("Enter car colour:");
+		String colour = in.next().toLowerCase();
+
+		ParkedCars parkedcar = new ParkedCars(number, colour, getSlot());
+		parkingList.add(parkedcar);
+		updateStatus(getSlot(), true);
+		System.out.println(parkedcar);
 	}
 
 	public int getSlot() {
