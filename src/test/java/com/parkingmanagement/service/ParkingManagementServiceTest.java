@@ -1,4 +1,4 @@
-package tests;
+package com.parkingmanagement.service;
 
 
 import com.parkingmanagement.exception.CarNotFoundException;
