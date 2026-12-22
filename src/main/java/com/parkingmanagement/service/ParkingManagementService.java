@@ -19,50 +19,30 @@ import com.parkingmanagement.model.ParkedCars;
  * console messages. Cars are represented as {@link ParkedCars}. Every operation reports
  * its result by printing to {@code System.out} rather than returning a value.
  *
- * <p><b>Shared state caveat:</b> the list of parked cars and the lot size are
- * {@code static}, so they are shared by every instance (and by every test in the same
- * JVM), while the slot-occupancy array {@link #parkingStatus} is per instance. Callers
- * must therefore set {@link #slotSize} <em>before</em> constructing a service, and
- * tests must reset {@link #parkingList} between cases. Not thread-safe.
+ * <p>Each instance is an independent lot with its own size and cars. Not thread-safe.
  *
  * <p>Slots are numbered from 1 for users; {@link #parkingStatus} is indexed from 0, so
  * slot {@code n} is stored at index {@code n - 1}.
  */
 public class ParkingManagementService {
 
-	/** Cars currently parked, in arrival order. Static: shared across all instances. */
-	public static List<ParkedCars> parkingList = new ArrayList<ParkedCars>();
-	/** Total number of slots in the lot. Static; must be set before construction. */
-	public static int slotSize;
-	/**
-	 * Occupancy flag per slot ({@code true} = occupied), index {@code slot - 1}.
-	 * Sized from {@link #slotSize} when the instance is created, so changing
-	 * {@code slotSize} afterwards does not resize it.
-	 */
-	public boolean[] parkingStatus = new boolean[slotSize];
-	/** Unused by the current code; retained for compatibility. */
-	public static int slotNum;
+	/** Cars currently parked, in arrival order. */
+	final List<ParkedCars> parkingList = new ArrayList<>();
+	/** Occupancy flag per slot ({@code true} = occupied), index {@code slot - 1}. */
+	final boolean[] parkingStatus;
 
 	// Shared with the console loop: two buffered readers on System.in each
 	// grab input meant for the other, which breaks piped/redirected input.
 	private final Scanner in;
 
 	/**
-	 * Creates a service that reads car details from {@code System.in}.
+	 * Creates an empty lot.
 	 *
-	 * <p>Prefer {@link #ParkingManagementService(Scanner)} when another component also
-	 * reads standard input, so both share one buffer.
+	 * @param slots number of slots in the lot
+	 * @param in    source of car numbers and colours for {@link #registration()}
 	 */
-	public ParkingManagementService() {
-		this(new Scanner(System.in));
-	}
-
-	/**
-	 * Creates a service that reads car details from the given scanner.
-	 *
-	 * @param in source of car numbers and colours for {@link #registration()}
-	 */
-	public ParkingManagementService(Scanner in) {
+	public ParkingManagementService(int slots, Scanner in) {
+		this.parkingStatus = new boolean[slots];
 		this.in = in;
 	}
 
@@ -73,7 +53,7 @@ public class ParkingManagementService {
 	 * from the scanner (both lower-cased), records the car, marks its slot occupied, and
 	 * prints the resulting {@link ParkedCars} summary.
 	 *
-	 * @throws ParkingSlotFullException if the lot already holds {@link #slotSize} cars;
+	 * @throws ParkingSlotFullException if every slot is taken;
 	 *         checked before any input is read
 	 * @throws java.util.NoSuchElementException if input ends before both the number and
 	 *         colour are read; nothing is recorded in that case
@@ -83,7 +63,7 @@ public class ParkingManagementService {
 		// catch-all here misreported every error (including end of input) as "full".
 		// Fullness is judged by the number of cars, not by scanning parkingStatus; the
 		// two agree as long as cars are only added and removed through this service.
-		if (parkingList.size() >= slotSize) {
+		if (parkingList.size() >= parkingStatus.length) {
 			throw new ParkingSlotFullException("Sorry, parking lot is full");
 		}
 		System.out.println("Enter car number:");
@@ -110,7 +90,7 @@ public class ParkingManagementService {
 	 */
 	public int getSlot() {
 		// Linear scan from slot 1 upwards; the first unoccupied index wins.
-		for (int i = 0; i < slotSize; i++) {
+		for (int i = 0; i < parkingStatus.length; i++) {
 			if (!parkingStatus[i]) {
 				return i + 1;
 			}
@@ -180,7 +160,7 @@ public class ParkingManagementService {
 			System.out.println(parkedCars.getSlotNumber() + "        " + parkedCars.getNumberPlate() + "    "
 					+ parkedCars.getCarColour());
 		}
-		for (int i = 0; i < slotSize; i++) {
+		for (int i = 0; i < parkingStatus.length; i++) {
 			if (!parkingStatus[i]) {
 				System.out.println("Slot number " + (i + 1) + " is empty");
 			}

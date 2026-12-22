@@ -1,8 +1,6 @@
 package com.parkingmanagement;
 
-import java.util.ArrayList;
 import java.util.InputMismatchException;
-import java.util.List;
 import java.util.NoSuchElementException;
 import java.util.Scanner;
 
@@ -24,14 +22,6 @@ import com.parkingmanagement.service.ParkingManagementService;
  * shared with the service, so piped or redirected input is consumed in order.
  */
 public class ParkingManagement {
-    /** Reset to an empty list on startup but otherwise unused; retained for compatibility. */
-    public static List<Integer> allEvents;
-    /**
-     * Unused: {@link #slotRegistration(Scanner)} stores the lot size in
-     * {@link ParkingManagementService#slotSize} instead. Retained for compatibility.
-     */
-    public static int slotList;
-
     /**
      * Runs an interactive parking session on the console.
      *
@@ -45,18 +35,15 @@ public class ParkingManagement {
      *         internally
      */
     public static void main(String[] args) throws Exception {
-
-        allEvents = new ArrayList<Integer>();
         // One Scanner for all console input: separate readers on System.in each
         // buffer ahead and swallow input meant for the other when it is piped.
         Scanner scan = new Scanner(System.in);
-        if (!slotRegistration(scan)) {
+        int slots = slotRegistration(scan);
+        if (slots == 0) {
             return;
         }
 
-        // slotRegistration() has set the static slotSize, so the service's per-instance
-        // occupancy array is created with the right length here.
-        ParkingManagementService managementService = new ParkingManagementService(scan);
+        ParkingManagementService managementService = new ParkingManagementService(slots, scan);
         try {
             run(scan, managementService);
         } catch (NoSuchElementException endOfInput) {
@@ -156,20 +143,17 @@ public class ParkingManagement {
     }
 
     /**
-     * Reads the lot size from the console and stores it in
-     * {@link ParkingManagementService#slotSize}.
+     * Reads the lot size from the console.
      *
      * <p>Prompts until a positive integer is entered, printing
      * {@code "Please enter a valid number"} after each non-numeric or non-positive
-     * value, and confirms the created size on success. Must run before a
-     * {@link ParkingManagementService} is constructed, because the service sizes its
-     * slot array from {@code slotSize} at construction time.
+     * value, and confirms the created size on success.
      *
      * @param scan source of console input
-     * @return {@code true} once a valid size is stored; {@code false} if input ended
-     *         before a valid size was entered
+     * @return the number of slots, or {@code 0} if input ended before a valid size was
+     *         entered
      */
-    public static boolean slotRegistration(Scanner scan) {
+    public static int slotRegistration(Scanner scan) {
         while (true) {
             System.out.println("Enter the number of parking lots");
             try {
@@ -179,14 +163,13 @@ public class ParkingManagement {
                     System.out.println("Please enter a valid number");
                     continue;
                 }
-                ParkingManagementService.slotSize = slotList;
                 System.out.println("Successfully created " + slotList + " parking lots");
-                return true;
+                return slotList;
             } catch (InputMismatchException ee) {
                 System.out.println("Please enter a valid number");
                 scan.next(); // discard the bad token so the retry reads fresh input
             } catch (NoSuchElementException endOfInput) {
-                return false;
+                return 0;
             }
         }
     }

@@ -8,7 +8,6 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import java.util.NoSuchElementException;
 import java.util.Scanner;
 
-import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
@@ -18,18 +17,12 @@ import com.parkingmanagement.exception.ParkingSlotFullException;
 
 /**
  * Exercises {@link ParkingManagementService#registration()} end to end through its
- * Scanner input. The shared static car list is cleared before each test.
+ * Scanner input.
  */
 class RegistrationTest {
 
-    @BeforeEach
-    void resetSharedState() {
-        ParkingManagementService.parkingList.clear();
-    }
-
     private static ParkingManagementService serviceWithInput(int slots, String input) {
-        ParkingManagementService.slotSize = slots;
-        return new ParkingManagementService(new Scanner(input));
+        return new ParkingManagementService(slots, new Scanner(input));
     }
 
     @Test
@@ -40,11 +33,11 @@ class RegistrationTest {
         service.registration();
         service.registration();
 
-        assertEquals(2, ParkingManagementService.parkingList.size());
-        assertEquals(1, ParkingManagementService.parkingList.get(0).getSlotNumber());
-        assertEquals("ka-01", ParkingManagementService.parkingList.get(0).getNumberPlate());
-        assertEquals("white", ParkingManagementService.parkingList.get(0).getCarColour());
-        assertEquals(2, ParkingManagementService.parkingList.get(1).getSlotNumber());
+        assertEquals(2, service.parkingList.size());
+        assertEquals(1, service.parkingList.get(0).getSlotNumber());
+        assertEquals("ka-01", service.parkingList.get(0).getNumberPlate());
+        assertEquals("white", service.parkingList.get(0).getCarColour());
+        assertEquals(2, service.parkingList.get(1).getSlotNumber());
         assertTrue(service.parkingStatus[0]);
         assertTrue(service.parkingStatus[1]);
         assertFalse(service.parkingStatus[2]);
@@ -58,7 +51,7 @@ class RegistrationTest {
 
         ParkingSlotFullException ex = assertThrows(ParkingSlotFullException.class, service::registration);
         assertEquals("Sorry, parking lot is full", ex.getMessage());
-        assertEquals(1, ParkingManagementService.parkingList.size());
+        assertEquals(1, service.parkingList.size());
     }
 
     @Test
@@ -72,8 +65,8 @@ class RegistrationTest {
         service.pickUp("a");
         service.registration();
 
-        assertEquals(1, ParkingManagementService.parkingList.get(2).getSlotNumber());
-        assertEquals("d", ParkingManagementService.parkingList.get(2).getNumberPlate());
+        assertEquals(1, service.parkingList.get(2).getSlotNumber());
+        assertEquals("d", service.parkingList.get(2).getNumberPlate());
     }
 
     @Test
@@ -83,7 +76,7 @@ class RegistrationTest {
         ParkingManagementService service = serviceWithInput(2, "KA-01");
 
         assertThrows(NoSuchElementException.class, service::registration);
-        assertEquals(0, ParkingManagementService.parkingList.size());
+        assertEquals(0, service.parkingList.size());
     }
 
     @Test

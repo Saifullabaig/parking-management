@@ -5,7 +5,7 @@ package com.parkingmanagement.model;
  *
  * <p>Despite the plural name, each instance represents one car. Instances are created by
  * {@link com.parkingmanagement.service.ParkingManagementService#registration()} and held
- * in its shared {@code parkingList}; removing the instance from that list is what frees
+ * in its {@code parkingList}; removing the instance from that list is what frees
  * the car's slot record. The service lower-cases number plates and colours before
  * constructing an instance, so lookups compare lower-case values.
  */
