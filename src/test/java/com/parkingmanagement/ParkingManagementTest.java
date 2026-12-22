@@ -86,4 +86,13 @@ class ParkingManagementTest {
         assertTimeoutPreemptively(Duration.ofSeconds(5), () -> ParkingManagement.main(new String[0]));
         return output();
     }
+
+    @Test
+    @DisplayName("A non-numeric menu choice shows the menu again instead of ending the session")
+    void nonNumericMenuChoiceRepromptsAndContinues() {
+        String out = runSession("1\nabc\n1\nKA-01 white\n");
+
+        assertTrue(out.contains("Please Enter a valid number"), out);
+        assertTrue(out.contains("Slot Number=1"), out);
+    }
 }

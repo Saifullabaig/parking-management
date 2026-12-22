@@ -27,8 +27,7 @@ public class ParkingManagement {
      * Runs an interactive parking session on the console.
      *
      * <p>Reads the lot size, then processes menu commands until the user chooses
-     * "Exit" (which calls {@link System#exit(int)}), enters a non-numeric menu choice,
-     * or standard input ends. All prompts and results are written to
+     * "Exit" (which calls {@link System#exit(int)}) or standard input ends. All prompts and results are written to
      * {@code System.out}.
      *
      * @param args ignored
@@ -55,8 +54,9 @@ public class ParkingManagement {
     /**
      * Menu loop: prints the options, reads a choice, and dispatches it.
      *
-     * <p>Returns when a non-numeric choice is entered. End of input surfaces as a
-     * {@link NoSuchElementException} from the scanner, which {@link #main} catches.
+     * <p>A non-numeric or out-of-range choice prints an error and shows the menu again.
+     * End of input surfaces as a {@link NoSuchElementException} from the scanner, which
+     * {@link #main} catches.
      * Car numbers and colours are lower-cased before being passed to the service so
      * that lookups are case-insensitive.
      */
@@ -75,8 +75,8 @@ public class ParkingManagement {
                 token = scan.nextInt();
             } catch (InputMismatchException imp) {
                 System.out.println("Please Enter a valid number");
-                // Leaves the while loop (not just the try), ending the session.
-                break;
+                scan.next(); // discard the bad token so the next read sees fresh input
+                continue;
             }
             switch (token) {
                 case 1:
