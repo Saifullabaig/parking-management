@@ -128,10 +128,10 @@ class ParkingManagementServiceTest {
     }
 
     @Test
-    @DisplayName("getSlotByCarNumber() reports an unknown number plate as NullPointerException")
+    @DisplayName("getSlotByCarNumber() throws CarNotFoundException for an unknown number plate")
     void getSlotByCarNumberRejectsUnknownCar() throws Exception {
         ParkingManagementService lot = blueAndGreen();
-        assertThrows(NullPointerException.class, () -> lot.getSlotByCarNumber("ka-07-2918"));
+        assertThrows(CarNotFoundException.class, () -> lot.getSlotByCarNumber("ka-07-2918"));
     }
 
     @Test

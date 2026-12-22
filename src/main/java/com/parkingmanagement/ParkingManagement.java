@@ -106,10 +106,6 @@ public class ParkingManagement {
                         managementService.getSlotByCarNumber(carNumber);
                     } catch (CarNotFoundException e) {
                         System.out.println(e.getMessage());
-                    } catch (Exception e) {
-                        // An unknown car number is reported by the service as a
-                        // NullPointerException with a "not found" message.
-                        System.out.println(e.getMessage());
                     }
                     break;
                 case 5:
@@ -128,8 +124,6 @@ public class ParkingManagement {
                         managementService.getSlotsByCarColour(carColour);
                     } catch (CarNotFoundException e) {
                         System.out.println(e.getMessage());
-                    } catch (Exception  ex){
-                        System.out.println(ex.getMessage());
                     }
                     break;
                 case 7:

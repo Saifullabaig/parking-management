@@ -16,16 +16,6 @@ public class ParkedCars {
 	private int slotNumber;
 
 	/**
-	 * Creates an empty record with a {@code null} number plate and colour and slot 0.
-	 *
-	 * <p>The service uses this as a "not found" sentinel while searching: a null number
-	 * plate after the search means no match was found.
-	 */
-	public ParkedCars() {
-		super();
-	}
-
-	/**
 	 * Creates a record for a car parked in a given slot.
 	 *
 	 * @param numberPlate the car's registration number (stored as given)
@@ -39,7 +29,7 @@ public class ParkedCars {
 		this.slotNumber = slotNumber;
 	}
 
-	/** @return the car's registration number, or {@code null} for an empty record */
+	/** @return the car's registration number */
 	public String getNumberPlate() {
 		return numberPlate;
 	}
@@ -49,7 +39,7 @@ public class ParkedCars {
 		this.numberPlate = numberPlate;
 	}
 
-	/** @return the car's colour, or {@code null} for an empty record */
+	/** @return the car's colour */
 	public String getCarColour() {
 		return carColour;
 	}
@@ -59,7 +49,7 @@ public class ParkedCars {
 		this.carColour = carColour;
 	}
 
-	/** @return the 1-based slot the car occupies, or 0 for an empty record */
+	/** @return the 1-based slot the car occupies */
 	public int getSlotNumber() {
 		return slotNumber;
 	}
