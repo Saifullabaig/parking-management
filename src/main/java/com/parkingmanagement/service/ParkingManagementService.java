@@ -6,6 +6,7 @@ import java.util.Scanner;
 import java.util.stream.Collectors;
 
 import com.parkingmanagement.exception.CarNotFoundException;
+import com.parkingmanagement.exception.DuplicateCarException;
 import com.parkingmanagement.exception.ParkingLotEmptyException;
 import com.parkingmanagement.exception.ParkingSlotFullException;
 import com.parkingmanagement.model.ParkedCars;
@@ -55,10 +56,12 @@ public class ParkingManagementService {
 	 *
 	 * @throws ParkingSlotFullException if every slot is taken;
 	 *         checked before any input is read
+	 * @throws DuplicateCarException if a car with this number is already parked; checked
+	 *         before the colour is asked for
 	 * @throws java.util.NoSuchElementException if input ends before both the number and
 	 *         colour are read; nothing is recorded in that case
 	 */
-	public void registration() throws ParkingSlotFullException {
+	public void registration() throws ParkingSlotFullException, DuplicateCarException {
 		// End of input deliberately propagates as NoSuchElementException; an earlier
 		// catch-all here misreported every error (including end of input) as "full".
 		// Fullness is judged by the number of cars, not by scanning parkingStatus; the
@@ -68,6 +71,9 @@ public class ParkingManagementService {
 		}
 		System.out.println("Enter car number:");
 		String number = in.next().toLowerCase();
+		if (findCar(number) != null) {
+			throw new DuplicateCarException("Car with this number is already parked");
+		}
 		System.out.println("Enter car colour:");
 		String colour = in.next().toLowerCase();
 

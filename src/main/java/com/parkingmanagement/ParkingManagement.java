@@ -5,6 +5,7 @@ import java.util.NoSuchElementException;
 import java.util.Scanner;
 
 import com.parkingmanagement.exception.CarNotFoundException;
+import com.parkingmanagement.exception.DuplicateCarException;
 import com.parkingmanagement.exception.ParkingLotEmptyException;
 import com.parkingmanagement.exception.ParkingSlotFullException;
 import com.parkingmanagement.service.ParkingManagementService;
@@ -15,8 +16,8 @@ import com.parkingmanagement.service.ParkingManagementService;
  * <p>Asks for the lot size, then runs a numbered menu loop that reads commands from
  * standard input and delegates each to {@link ParkingManagementService}. Checked
  * exceptions from the service ({@link ParkingSlotFullException},
- * {@link CarNotFoundException}, {@link ParkingLotEmptyException}) are caught here and
- * printed, so a failed command never ends the session.
+ * {@link DuplicateCarException}, {@link CarNotFoundException},
+ * {@link ParkingLotEmptyException}) are caught here and printed, so a failed command never ends the session.
  *
  * <p>A single {@link Scanner} over {@code System.in} is created in {@link #main} and
  * shared with the service, so piped or redirected input is consumed in order.
@@ -81,7 +82,7 @@ public class ParkingManagement {
                 case 1:
                     try {
                         managementService.registration();
-                    } catch (ParkingSlotFullException p) {
+                    } catch (ParkingSlotFullException | DuplicateCarException p) {
                         System.out.println(p.getMessage());
                     }
                     break;

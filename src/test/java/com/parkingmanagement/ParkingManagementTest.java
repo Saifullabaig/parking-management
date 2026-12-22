@@ -62,15 +62,28 @@ class ParkingManagementTest {
         // Regression: separate readers on System.in swallowed piped input, and
         // end of input made the menu loop spin forever.
         String session = "2\n1\nKA-01 white\n1\nKA-02 black\n3\n4\nka-02\n2\nKA-01\n";
-        System.setIn(new ByteArrayInputStream(session.getBytes(StandardCharsets.UTF_8)));
+        String out = runSession(session);
 
-        assertTimeoutPreemptively(Duration.ofSeconds(5), () -> ParkingManagement.main(new String[0]));
-
-        String out = output();
         assertTrue(out.contains("Successfully created 2 parking lots"), out);
         assertTrue(out.contains("Slot Number=1"), out);
         assertTrue(out.contains("Slot Number=2"), out);
         assertTrue(out.contains("Car is parked in slot number 2"), out);
         assertTrue(out.contains("Leave 1"), out);
+    }
+
+    @Test
+    @DisplayName("Parking the same car twice prints an error and the session carries on")
+    void duplicateCarIsReportedAndSessionContinues() {
+        String out = runSession("2\n1\nKA-01 white\n1\nka-01\n4\nka-01\n");
+
+        assertTrue(out.contains("Car with this number is already parked"), out);
+        assertTrue(out.contains("Car is parked in slot number 1"), out);
+    }
+
+    /** Runs {@code main} on the given input and returns everything it printed. */
+    private String runSession(String session) {
+        System.setIn(new ByteArrayInputStream(session.getBytes(StandardCharsets.UTF_8)));
+        assertTimeoutPreemptively(Duration.ofSeconds(5), () -> ParkingManagement.main(new String[0]));
+        return output();
     }
 }
