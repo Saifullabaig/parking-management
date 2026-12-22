@@ -1,6 +1,7 @@
 package com.parkingmanagement.service;
 
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.List;
 import java.util.Scanner;
 import java.util.stream.Collectors;
@@ -140,13 +141,15 @@ public class ParkingManagementService {
 	}
 
 	/**
-	 * Prints a table of every parked car (slot, number plate, colour) in arrival order,
+	 * Prints a table of every parked car (slot, number plate, colour) by slot number,
 	 * followed by a line for each empty slot.
 	 */
 	public void parkingStatus() {
 		System.out.println("Parking lot status..............................");
 		System.out.println("Slot No." + " " + "Car Number" + "    " + "Colour");
-		for (ParkedCars parkedCars : parkingList) {
+		List<ParkedCars> bySlot = new ArrayList<>(parkingList);
+		bySlot.sort(Comparator.comparingInt(ParkedCars::getSlotNumber));
+		for (ParkedCars parkedCars : bySlot) {
 			System.out.println(parkedCars.getSlotNumber() + "        " + parkedCars.getNumberPlate() + "    "
 					+ parkedCars.getCarColour());
 		}

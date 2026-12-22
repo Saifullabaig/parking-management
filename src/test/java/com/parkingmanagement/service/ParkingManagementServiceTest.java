@@ -6,10 +6,15 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import java.io.ByteArrayOutputStream;
+import java.io.PrintStream;
+import java.nio.charset.StandardCharsets;
+import java.util.List;
 import java.util.Scanner;
 
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.function.Executable;
 
 import com.parkingmanagement.exception.CarNotFoundException;
 import com.parkingmanagement.exception.ParkingLotEmptyException;
@@ -139,5 +144,34 @@ class ParkingManagementServiceTest {
     void getSlotsByCarColourRejectsUnknownColour() throws Exception {
         ParkingManagementService lot = blueAndGreen();
         assertThrows(CarNotFoundException.class, () -> lot.getSlotsByCarColour("red"));
+    }
+
+    @Test
+    @DisplayName("parkingStatus() lists cars by slot number after a slot is reused, then empty slots")
+    void statusListsCarsBySlot() throws Exception {
+        ParkingManagementService lot = lotWith(4, "a red", "b blue", "c green d white");
+        lot.pickUp("a");
+        lot.registration();
+
+        assertEquals(List.of(
+                "Parking lot status..............................",
+                "Slot No. Car Number    Colour",
+                "1        d    white",
+                "2        b    blue",
+                "3        c    green",
+                "Slot number 4 is empty"), printedBy(lot::parkingStatus));
+    }
+
+    /** Runs an operation and returns the lines it printed. */
+    private static List<String> printedBy(Executable operation) {
+        PrintStream originalOut = System.out;
+        ByteArrayOutputStream captured = new ByteArrayOutputStream();
+        System.setOut(new PrintStream(captured, true, StandardCharsets.UTF_8));
+        try {
+            assertDoesNotThrow(operation);
+        } finally {
+            System.setOut(originalOut);
+        }
+        return captured.toString(StandardCharsets.UTF_8).lines().toList();
     }
 }
