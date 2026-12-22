@@ -174,4 +174,12 @@ class ParkingManagementServiceTest {
         }
         return captured.toString(StandardCharsets.UTF_8).lines().toList();
     }
+
+    @Test
+    @DisplayName("getSlotsByCarColour() prints the slot of every car with the colour")
+    void getSlotsByCarColourPrintsSlots() throws Exception {
+        ParkingManagementService lot = lotWith(3, "a white", "b black", "c white");
+        assertEquals(List.of("Slots with Cars colour white are ", "1", "3"),
+                printedBy(() -> lot.getSlotsByCarColour("white")));
+    }
 }
