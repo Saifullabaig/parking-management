@@ -5,7 +5,7 @@ package com.parkingmanagement.model;
  *
  * <p>Despite the plural name, each instance represents one car. Instances are created by
  * {@link com.parkingmanagement.service.ParkingManagementService#registration()} and held
- * in its shared {@code parkingList}; removing the instance from that list is what frees
+ * in its {@code parkingList}; removing the instance from that list is what frees
  * the car's slot record. The service lower-cases number plates and colours before
  * constructing an instance, so lookups compare lower-case values.
  */
@@ -14,16 +14,6 @@ public class ParkedCars {
 	private String numberPlate;
 	private String carColour;
 	private int slotNumber;
-
-	/**
-	 * Creates an empty record with a {@code null} number plate and colour and slot 0.
-	 *
-	 * <p>The service uses this as a "not found" sentinel while searching: a null number
-	 * plate after the search means no match was found.
-	 */
-	public ParkedCars() {
-		super();
-	}
 
 	/**
 	 * Creates a record for a car parked in a given slot.
@@ -39,7 +29,7 @@ public class ParkedCars {
 		this.slotNumber = slotNumber;
 	}
 
-	/** @return the car's registration number, or {@code null} for an empty record */
+	/** @return the car's registration number */
 	public String getNumberPlate() {
 		return numberPlate;
 	}
@@ -49,7 +39,7 @@ public class ParkedCars {
 		this.numberPlate = numberPlate;
 	}
 
-	/** @return the car's colour, or {@code null} for an empty record */
+	/** @return the car's colour */
 	public String getCarColour() {
 		return carColour;
 	}
@@ -59,7 +49,7 @@ public class ParkedCars {
 		this.carColour = carColour;
 	}
 
-	/** @return the 1-based slot the car occupies, or 0 for an empty record */
+	/** @return the 1-based slot the car occupies */
 	public int getSlotNumber() {
 		return slotNumber;
 	}

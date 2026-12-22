@@ -1,11 +1,13 @@
 package com.parkingmanagement.service;
 
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.List;
 import java.util.Scanner;
 import java.util.stream.Collectors;
 
 import com.parkingmanagement.exception.CarNotFoundException;
+import com.parkingmanagement.exception.DuplicateCarException;
 import com.parkingmanagement.exception.ParkingLotEmptyException;
 import com.parkingmanagement.exception.ParkingSlotFullException;
 import com.parkingmanagement.model.ParkedCars;
@@ -19,50 +21,30 @@ import com.parkingmanagement.model.ParkedCars;
  * console messages. Cars are represented as {@link ParkedCars}. Every operation reports
  * its result by printing to {@code System.out} rather than returning a value.
  *
- * <p><b>Shared state caveat:</b> the list of parked cars and the lot size are
- * {@code static}, so they are shared by every instance (and by every test in the same
- * JVM), while the slot-occupancy array {@link #parkingStatus} is per instance. Callers
- * must therefore set {@link #slotSize} <em>before</em> constructing a service, and
- * tests must reset {@link #parkingList} between cases. Not thread-safe.
+ * <p>Each instance is an independent lot with its own size and cars. Not thread-safe.
  *
  * <p>Slots are numbered from 1 for users; {@link #parkingStatus} is indexed from 0, so
  * slot {@code n} is stored at index {@code n - 1}.
  */
 public class ParkingManagementService {
 
-	/** Cars currently parked, in arrival order. Static: shared across all instances. */
-	public static List<ParkedCars> parkingList = new ArrayList<ParkedCars>();
-	/** Total number of slots in the lot. Static; must be set before construction. */
-	public static int slotSize;
-	/**
-	 * Occupancy flag per slot ({@code true} = occupied), index {@code slot - 1}.
-	 * Sized from {@link #slotSize} when the instance is created, so changing
-	 * {@code slotSize} afterwards does not resize it.
-	 */
-	public boolean[] parkingStatus = new boolean[slotSize];
-	/** Unused by the current code; retained for compatibility. */
-	public static int slotNum;
+	/** Cars currently parked, in arrival order. */
+	final List<ParkedCars> parkingList = new ArrayList<>();
+	/** Occupancy flag per slot ({@code true} = occupied), index {@code slot - 1}. */
+	final boolean[] parkingStatus;
 
 	// Shared with the console loop: two buffered readers on System.in each
 	// grab input meant for the other, which breaks piped/redirected input.
 	private final Scanner in;
 
 	/**
-	 * Creates a service that reads car details from {@code System.in}.
+	 * Creates an empty lot.
 	 *
-	 * <p>Prefer {@link #ParkingManagementService(Scanner)} when another component also
-	 * reads standard input, so both share one buffer.
+	 * @param slots number of slots in the lot
+	 * @param in    source of car numbers and colours for {@link #registration()}
 	 */
-	public ParkingManagementService() {
-		this(new Scanner(System.in));
-	}
-
-	/**
-	 * Creates a service that reads car details from the given scanner.
-	 *
-	 * @param in source of car numbers and colours for {@link #registration()}
-	 */
-	public ParkingManagementService(Scanner in) {
+	public ParkingManagementService(int slots, Scanner in) {
+		this.parkingStatus = new boolean[slots];
 		this.in = in;
 	}
 
@@ -73,21 +55,26 @@ public class ParkingManagementService {
 	 * from the scanner (both lower-cased), records the car, marks its slot occupied, and
 	 * prints the resulting {@link ParkedCars} summary.
 	 *
-	 * @throws ParkingSlotFullException if the lot already holds {@link #slotSize} cars;
+	 * @throws ParkingSlotFullException if every slot is taken;
 	 *         checked before any input is read
+	 * @throws DuplicateCarException if a car with this number is already parked; checked
+	 *         before the colour is asked for
 	 * @throws java.util.NoSuchElementException if input ends before both the number and
 	 *         colour are read; nothing is recorded in that case
 	 */
-	public void registration() throws ParkingSlotFullException {
+	public void registration() throws ParkingSlotFullException, DuplicateCarException {
 		// End of input deliberately propagates as NoSuchElementException; an earlier
 		// catch-all here misreported every error (including end of input) as "full".
 		// Fullness is judged by the number of cars, not by scanning parkingStatus; the
 		// two agree as long as cars are only added and removed through this service.
-		if (parkingList.size() >= slotSize) {
+		if (parkingList.size() >= parkingStatus.length) {
 			throw new ParkingSlotFullException("Sorry, parking lot is full");
 		}
 		System.out.println("Enter car number:");
 		String number = in.next().toLowerCase();
+		if (findCar(number) != null) {
+			throw new DuplicateCarException("Car with this number is already parked");
+		}
 		System.out.println("Enter car colour:");
 		String colour = in.next().toLowerCase();
 
@@ -110,7 +97,7 @@ public class ParkingManagementService {
 	 */
 	public int getSlot() {
 		// Linear scan from slot 1 upwards; the first unoccupied index wins.
-		for (int i = 0; i < slotSize; i++) {
+		for (int i = 0; i < parkingStatus.length; i++) {
 			if (!parkingStatus[i]) {
 				return i + 1;
 			}
@@ -141,46 +128,32 @@ public class ParkingManagementService {
 	 * @throws CarNotFoundException     if cars are parked but none has this number plate
 	 */
 	public void pickUp(String carNum) throws CarNotFoundException, ParkingLotEmptyException {
-		try {
-			if (parkingList.size() > 0) {
-				// Start from an empty sentinel; a null number plate afterwards means no match.
-				// If duplicates exist, the last matching car in the list is chosen.
-				ParkedCars pCars = new ParkedCars();
-				for (ParkedCars parkedCars : parkingList) {
-					if (parkedCars.getNumberPlate().equals(carNum)) {
-						pCars = parkedCars;
-					}
-				}
-				if (pCars.getNumberPlate() != null) {
-					updateStatus(pCars.getSlotNumber(), false);
-					parkingList.remove(pCars);
-					System.out.println("Leave " + pCars.getSlotNumber());
-				} else {
-					throw new CarNotFoundException("Sorry!! No car found in lobby");
-				}
-			} else {
-				throw new ParkingLotEmptyException("Oops there is no car parking in the lobby");
-			}
-		} catch (CarNotFoundException ee) {
-			throw new CarNotFoundException(ee.getMessage());
-		} catch (ParkingLotEmptyException pe) {
-			throw new ParkingLotEmptyException(pe.getMessage());
+		if (parkingList.isEmpty()) {
+			throw new ParkingLotEmptyException("Oops there is no car parking in the lobby");
 		}
-
+		ParkedCars parkedCar = findCar(carNum);
+		if (parkedCar == null) {
+			throw new CarNotFoundException("Sorry!! No car found in lobby");
+		}
+		updateStatus(parkedCar.getSlotNumber(), false);
+		parkingList.remove(parkedCar);
+		System.out.println("Leave " + parkedCar.getSlotNumber());
 	}
 
 	/**
-	 * Prints a table of every parked car (slot, number plate, colour) in arrival order,
+	 * Prints a table of every parked car (slot, number plate, colour) by slot number,
 	 * followed by a line for each empty slot.
 	 */
 	public void parkingStatus() {
 		System.out.println("Parking lot status..............................");
 		System.out.println("Slot No." + " " + "Car Number" + "    " + "Colour");
-		for (ParkedCars parkedCars : parkingList) {
+		List<ParkedCars> bySlot = new ArrayList<>(parkingList);
+		bySlot.sort(Comparator.comparingInt(ParkedCars::getSlotNumber));
+		for (ParkedCars parkedCars : bySlot) {
 			System.out.println(parkedCars.getSlotNumber() + "        " + parkedCars.getNumberPlate() + "    "
 					+ parkedCars.getCarColour());
 		}
-		for (int i = 0; i < slotSize; i++) {
+		for (int i = 0; i < parkingStatus.length; i++) {
 			if (!parkingStatus[i]) {
 				System.out.println("Slot number " + (i + 1) + " is empty");
 			}
@@ -190,36 +163,25 @@ public class ParkingManagementService {
 	/**
 	 * Prints the slot occupied by the car with the given number plate.
 	 *
-	 * <p>Note: when no car matches, the search sentinel's {@code null} number plate
-	 * makes the emptiness check throw, and that is reported as a
-	 * {@link NullPointerException} carrying the "not found" message, not as a
-	 * {@link CarNotFoundException}. Callers should handle both.
-	 *
 	 * @param carNumber the number plate to look up (exact match)
-	 * @throws CarNotFoundException if a matching record has an empty number plate
-	 * @throws NullPointerException if no parked car has this number plate
+	 * @throws CarNotFoundException if no parked car has this number plate
 	 */
-	public void getSlotByCarNumber(String carNumber) throws CarNotFoundException,NullPointerException {
-		try {
-			ParkedCars parkedCar = new ParkedCars();
-			for (ParkedCars parkedCars : parkingList) {
-				if (parkedCars.getNumberPlate().equals(carNumber)) {
-					parkedCar = parkedCars;
-				}
-			}
-			// With no match, getNumberPlate() is null here, so this line throws and the
-			// generic catch below converts it into the "not found" NullPointerException.
-			if (!parkedCar.getNumberPlate().isEmpty()) {
-				System.out.println("Car is parked in slot number " + parkedCar.getSlotNumber());
-			} else {
-				throw new CarNotFoundException("No Car with this number was found in parking lot");
-			}
-		} catch (CarNotFoundException ee) {
-			throw new CarNotFoundException(ee.getMessage());
+	public void getSlotByCarNumber(String carNumber) throws CarNotFoundException {
+		ParkedCars parkedCar = findCar(carNumber);
+		if (parkedCar == null) {
+			throw new CarNotFoundException("No Car with this number was found in parking lot");
 		}
-		catch (Exception ee){
-			throw new NullPointerException("No Car with this number was found in parking lot");
+		System.out.println("Car is parked in slot number " + parkedCar.getSlotNumber());
+	}
+
+	/** Returns the parked car with this number plate (exact match), or {@code null}. */
+	private ParkedCars findCar(String carNumber) {
+		for (ParkedCars parkedCar : parkingList) {
+			if (parkedCar.getNumberPlate().equals(carNumber)) {
+				return parkedCar;
+			}
 		}
+		return null;
 	}
 
 	/**
@@ -229,19 +191,10 @@ public class ParkingManagementService {
 	 * @throws CarNotFoundException if no parked car has this colour
 	 */
 	public void getCarsByColour(String carColour) throws CarNotFoundException {
-		try {
-			List<ParkedCars> parkedCars = parkingList.stream().filter(pCar -> pCar.getCarColour().equals(carColour))
-					.collect(Collectors.toList());
-			if (!parkedCars.isEmpty()) {
-				System.out.println("Cars with colour " + carColour + " are ");
-				for (ParkedCars parkedCar : parkedCars) {
-					System.out.println(parkedCar.getNumberPlate());
-				}
-			} else {
-				throw new CarNotFoundException("No Car with this colour was found in parking lot");
-			}
-		} catch (CarNotFoundException ee) {
-			throw new CarNotFoundException(ee.getMessage());
+		List<ParkedCars> parkedCars = findCarsByColour(carColour);
+		System.out.println("Cars with colour " + carColour + " are ");
+		for (ParkedCars parkedCar : parkedCars) {
+			System.out.println(parkedCar.getNumberPlate());
 		}
 	}
 
@@ -250,25 +203,22 @@ public class ParkingManagementService {
 	 *
 	 * @param carColour the colour to match (exact match; stored colours are lower-case)
 	 * @throws CarNotFoundException if no parked car has this colour
-	 * @throws NullPointerException with message "No car colours" if a parked car has a
-	 *         {@code null} colour
 	 */
-	public void getSlotsByCarColour(String carColour) throws CarNotFoundException, NullPointerException{
-		try {
-			List<ParkedCars> parkedCars = parkingList.stream().filter(pCar -> pCar.getCarColour().equals(carColour))
-					.collect(Collectors.toList());
-			if (!parkedCars.isEmpty()) {
-				System.out.println("Slots with Cars colour " + carColour + " are ");
-				for (ParkedCars parkedCar : parkedCars) {
-					System.out.println(parkedCar.getSlotNumber());
-				}
-			} else {
-				throw new CarNotFoundException("No Car with this colour was found in parking lot");
-			}
-		} catch (CarNotFoundException ee) {
-			throw new CarNotFoundException(ee.getMessage());
-		} catch (NullPointerException nul){
-			throw new NullPointerException("No car colours");
+	public void getSlotsByCarColour(String carColour) throws CarNotFoundException {
+		List<ParkedCars> parkedCars = findCarsByColour(carColour);
+		System.out.println("Slots with Cars colour " + carColour + " are ");
+		for (ParkedCars parkedCar : parkedCars) {
+			System.out.println(parkedCar.getSlotNumber());
 		}
+	}
+
+	/** Returns every parked car of this colour in arrival order; throws if there are none. */
+	private List<ParkedCars> findCarsByColour(String carColour) throws CarNotFoundException {
+		List<ParkedCars> parkedCars = parkingList.stream().filter(pCar -> pCar.getCarColour().equals(carColour))
+				.collect(Collectors.toList());
+		if (parkedCars.isEmpty()) {
+			throw new CarNotFoundException("No Car with this colour was found in parking lot");
+		}
+		return parkedCars;
 	}
 }

@@ -8,43 +8,37 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import java.util.NoSuchElementException;
 import java.util.Scanner;
 
-import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
 import com.parkingmanagement.exception.CarNotFoundException;
+import com.parkingmanagement.exception.DuplicateCarException;
 import com.parkingmanagement.exception.ParkingLotEmptyException;
 import com.parkingmanagement.exception.ParkingSlotFullException;
 
 /**
  * Exercises {@link ParkingManagementService#registration()} end to end through its
- * Scanner input. The shared static car list is cleared before each test.
+ * Scanner input.
  */
 class RegistrationTest {
 
-    @BeforeEach
-    void resetSharedState() {
-        ParkingManagementService.parkingList.clear();
-    }
-
     private static ParkingManagementService serviceWithInput(int slots, String input) {
-        ParkingManagementService.slotSize = slots;
-        return new ParkingManagementService(new Scanner(input));
+        return new ParkingManagementService(slots, new Scanner(input));
     }
 
     @Test
     @DisplayName("Cars are parked in slots 1, 2, ... with plate and colour lower-cased")
-    void parksCarsInSequentialSlotsStartingAtOne() throws ParkingSlotFullException {
+    void parksCarsInSequentialSlotsStartingAtOne() throws Exception {
         ParkingManagementService service = serviceWithInput(3, "KA-01 White\nKA-02 Black\n");
 
         service.registration();
         service.registration();
 
-        assertEquals(2, ParkingManagementService.parkingList.size());
-        assertEquals(1, ParkingManagementService.parkingList.get(0).getSlotNumber());
-        assertEquals("ka-01", ParkingManagementService.parkingList.get(0).getNumberPlate());
-        assertEquals("white", ParkingManagementService.parkingList.get(0).getCarColour());
-        assertEquals(2, ParkingManagementService.parkingList.get(1).getSlotNumber());
+        assertEquals(2, service.parkingList.size());
+        assertEquals(1, service.parkingList.get(0).getSlotNumber());
+        assertEquals("ka-01", service.parkingList.get(0).getNumberPlate());
+        assertEquals("white", service.parkingList.get(0).getCarColour());
+        assertEquals(2, service.parkingList.get(1).getSlotNumber());
         assertTrue(service.parkingStatus[0]);
         assertTrue(service.parkingStatus[1]);
         assertFalse(service.parkingStatus[2]);
@@ -52,13 +46,13 @@ class RegistrationTest {
 
     @Test
     @DisplayName("A full lot rejects the next car and leaves the list unchanged")
-    void refusesToParkWhenLotIsFull() throws ParkingSlotFullException {
+    void refusesToParkWhenLotIsFull() throws Exception {
         ParkingManagementService service = serviceWithInput(1, "KA-01 white KA-02 black");
         service.registration();
 
         ParkingSlotFullException ex = assertThrows(ParkingSlotFullException.class, service::registration);
         assertEquals("Sorry, parking lot is full", ex.getMessage());
-        assertEquals(1, ParkingManagementService.parkingList.size());
+        assertEquals(1, service.parkingList.size());
     }
 
     @Test
@@ -72,8 +66,8 @@ class RegistrationTest {
         service.pickUp("a");
         service.registration();
 
-        assertEquals(1, ParkingManagementService.parkingList.get(2).getSlotNumber());
-        assertEquals("d", ParkingManagementService.parkingList.get(2).getNumberPlate());
+        assertEquals(1, service.parkingList.get(2).getSlotNumber());
+        assertEquals("d", service.parkingList.get(2).getNumberPlate());
     }
 
     @Test
@@ -83,7 +77,7 @@ class RegistrationTest {
         ParkingManagementService service = serviceWithInput(2, "KA-01");
 
         assertThrows(NoSuchElementException.class, service::registration);
-        assertEquals(0, ParkingManagementService.parkingList.size());
+        assertEquals(0, service.parkingList.size());
     }
 
     @Test
@@ -96,5 +90,32 @@ class RegistrationTest {
         assertFalse(service.parkingStatus[0]);
         assertThrows(ParkingLotEmptyException.class, () -> service.pickUp("ka-01"));
         assertThrows(CarNotFoundException.class, () -> service.getCarsByColour("white"));
+    }
+
+    @Test
+    @DisplayName("A registration that is already parked is rejected, whatever its case")
+    void refusesDuplicateRegistration() throws Exception {
+        ParkingManagementService service = serviceWithInput(3, "KA-01 white ka-01 KA-02 black");
+        service.registration();
+
+        DuplicateCarException ex = assertThrows(DuplicateCarException.class, service::registration);
+        assertEquals("Car with this number is already parked", ex.getMessage());
+        assertEquals(1, service.parkingList.size());
+
+        // The colour is never asked for, so the next car's details are still in step.
+        service.registration();
+        assertEquals("ka-02", service.parkingList.get(1).getNumberPlate());
+        assertEquals(2, service.parkingList.get(1).getSlotNumber());
+    }
+
+    @Test
+    @DisplayName("A car that has left can park again")
+    void acceptsReturningCar() throws Exception {
+        ParkingManagementService service = serviceWithInput(1, "KA-01 white KA-01 white");
+        service.registration();
+        service.pickUp("ka-01");
+        service.registration();
+
+        assertEquals(1, service.parkingList.size());
     }
 }

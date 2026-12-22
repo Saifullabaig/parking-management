@@ -1,194 +1,185 @@
 package com.parkingmanagement.service;
 
+import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+import java.io.ByteArrayOutputStream;
+import java.io.PrintStream;
+import java.nio.charset.StandardCharsets;
+import java.util.List;
+import java.util.Scanner;
+
+import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.function.Executable;
 
 import com.parkingmanagement.exception.CarNotFoundException;
 import com.parkingmanagement.exception.ParkingLotEmptyException;
 import com.parkingmanagement.exception.ParkingSlotFullException;
-import com.parkingmanagement.model.ParkedCars;
-import com.parkingmanagement.service.ParkingManagementService;
-import org.junit.jupiter.api.Assertions;
-import org.junit.jupiter.api.DisplayName;
-import org.junit.jupiter.api.Test;
-
-import static org.junit.jupiter.api.Assertions.assertEquals;
 
 /**
- * Unit tests for {@link ParkingManagementService} operations other than full
- * console-driven registration (see {@link RegistrationTest}).
- *
- * <p>Caveat: the service keeps its car list and lot size in static fields, and several
- * tests here add cars without clearing the list first, so they rely on the static
- * state left by earlier tests. Assertions are written so they hold regardless of order.
+ * Unit tests for {@link ParkingManagementService} operations other than parking itself
+ * (see {@link RegistrationTest}). Every test builds its own lot, so order never matters.
  */
-public class ParkingManagementServiceTest {
+class ParkingManagementServiceTest {
 
-    private ParkingManagementService parkingManagementService = new ParkingManagementService();
+    /** Returns a lot of the given size with one car parked per "number colour" pair. */
+    private static ParkingManagementService lotWith(int slots, String... cars) throws Exception {
+        ParkingManagementService lot =
+                new ParkingManagementService(slots, new Scanner(String.join(" ", cars)));
+        for (int i = 0; i < cars.length; i++) {
+            lot.registration();
+        }
+        return lot;
+    }
+
+    /** A 3-slot lot with a blue car in slot 1 and a green one in slot 2. */
+    private static ParkingManagementService blueAndGreen() throws Exception {
+        return lotWith(3, "ka-07-2913 blue", "ka-07-2914 green");
+    }
 
     @Test
-    @DisplayName("Shared parking list holds the cars added to it")
-    public void registrationTests(){
-        ParkingManagementService.parkingList.clear();
-        ParkingManagementService.parkingList.add(new ParkedCars("KA-07-2913","blue",1));
-        ParkingManagementService.parkingList.add(new ParkedCars("KA-07-2914","green",2));
-        ParkingManagementService.parkingList.add(new ParkedCars("KA-07-2915","white",3));
-        assertEquals(3,ParkingManagementService.parkingList.size());
+    @DisplayName("Two lots do not share cars or size")
+    void lotsAreIndependent() throws Exception {
+        ParkingManagementService first = lotWith(1, "ka-07-2913 blue");
+        ParkingManagementService second = lotWith(2);
+
+        assertEquals(1, first.parkingList.size());
+        assertEquals(0, second.parkingList.size());
+        assertEquals(0, first.getSlot());
+        assertEquals(1, second.getSlot());
     }
 
     @Test
     @DisplayName("registration() throws ParkingSlotFullException when cars already fill the lot")
-    public void registrationTestsException() throws ParkingSlotFullException{
-        ParkingManagementService.slotSize = 2;
-        ParkingManagementService.parkingList.add(new ParkedCars("KA-07-2913","blue",1));
-        ParkingManagementService.parkingList.add(new ParkedCars("KA-07-2914","green",2));
-        ParkingManagementService.parkingList.add(new ParkedCars("KA-07-2813","white",1));
-        Assertions.assertThrows( ParkingSlotFullException.class,() ->{
-            parkingManagementService.registration();
-        });
+    void registrationRejectsCarWhenFull() throws Exception {
+        ParkingManagementService lot = lotWith(2, "ka-07-2913 blue", "ka-07-2914 green");
+        assertThrows(ParkingSlotFullException.class, lot::registration);
     }
 
     @Test
-    @DisplayName("getSlot() returns a slot number for a lot with free slots")
-    public void testSlotsNumber(){
-        ParkingManagementService.slotSize = 2;
-        Assertions.assertNotNull(parkingManagementService.getSlot());
+    @DisplayName("getSlot() returns the lowest free slot")
+    void getSlotReturnsLowestFreeSlot() throws Exception {
+        assertEquals(3, blueAndGreen().getSlot());
     }
 
     @Test
     @DisplayName("getSlot() returns 0 when every slot is occupied")
-    public void testNoSlotNumber(){
-        ParkingManagementService.slotSize = 1;
-        ParkingManagementService parkingManage = new ParkingManagementService();
-        parkingManage.parkingStatus[0]=true;
-        assertEquals(0,parkingManage.getSlot());
+    void getSlotReturnsZeroWhenFull() throws Exception {
+        assertEquals(0, lotWith(1, "ka-07-2913 blue").getSlot());
     }
 
     @Test
     @DisplayName("updateStatus() marks a 1-based slot occupied at index slot - 1")
-    public void testUpdationSlotsPick(){
-        ParkingManagementService.slotSize = 1;
-        ParkingManagementService parkingManage = new ParkingManagementService();
-        parkingManage.updateStatus(1,true);
-        assertEquals(true,parkingManage.parkingStatus[0]);
+    void updateStatusMarksSlotOccupied() throws Exception {
+        ParkingManagementService lot = lotWith(1);
+        lot.updateStatus(1, true);
+        assertTrue(lot.parkingStatus[0]);
     }
 
     @Test
     @DisplayName("updateStatus() marks a 1-based slot free")
-    public void testUpdationSlotsFree(){
-        ParkingManagementService.slotSize = 1;
-        ParkingManagementService parkingManage = new ParkingManagementService();
-        parkingManage.updateStatus(1,false);
-        assertEquals(false,parkingManage.parkingStatus[0]);
+    void updateStatusMarksSlotFree() throws Exception {
+        ParkingManagementService lot = lotWith(1, "ka-07-2913 blue");
+        lot.updateStatus(1, false);
+        assertFalse(lot.parkingStatus[0]);
     }
 
     @Test
-    @DisplayName("pickUp() removes the matching car from the shared list")
-    public void testPickingCar() throws CarNotFoundException, ParkingLotEmptyException {
-        ParkingManagementService.slotSize = 2;
-        ParkingManagementService park = new ParkingManagementService();
-        ParkingManagementService.parkingList.clear();
-        ParkingManagementService.parkingList.add(new ParkedCars("KA-07-2913","blue",1));
-        ParkingManagementService.parkingList.add(new ParkedCars("KA-07-2914","green",2));
-        park.pickUp("KA-07-2913");
-        assertEquals(1,ParkingManagementService.parkingList.size());
+    @DisplayName("pickUp() removes the matching car")
+    void pickUpRemovesCar() throws Exception {
+        ParkingManagementService lot = blueAndGreen();
+        lot.pickUp("ka-07-2913");
+        assertEquals(1, lot.parkingList.size());
+        assertEquals("ka-07-2914", lot.parkingList.get(0).getNumberPlate());
     }
 
     @Test
     @DisplayName("pickUp() throws CarNotFoundException for an unknown number plate")
-    public void testPickingCarNotFound() throws CarNotFoundException, ParkingLotEmptyException {
-        ParkingManagementService.slotSize = 2;
-        ParkingManagementService park = new ParkingManagementService();
-        ParkingManagementService.parkingList.add(new ParkedCars("KA-07-2913","blue",1));
-        ParkingManagementService.parkingList.add(new ParkedCars("KA-07-2914","green",2));
-        Assertions.assertThrows( CarNotFoundException.class,() ->{
-            park.pickUp("KA-07-2919");
-        });
+    void pickUpRejectsUnknownCar() throws Exception {
+        ParkingManagementService lot = blueAndGreen();
+        assertThrows(CarNotFoundException.class, () -> lot.pickUp("ka-07-2919"));
     }
 
     @Test
     @DisplayName("pickUp() throws ParkingLotEmptyException when no cars are parked")
-    public void testPickingCarFromEmptyLobby() throws CarNotFoundException, ParkingLotEmptyException {
-        ParkingManagementService.slotSize = 2;
-        ParkingManagementService park = new ParkingManagementService();
-        ParkingManagementService.parkingList.clear();
-        Assertions.assertThrows( ParkingLotEmptyException.class,() ->{
-            park.pickUp("KA-07-2919");
-        });
+    void pickUpRejectsEmptyLot() throws Exception {
+        ParkingManagementService lot = lotWith(2);
+        assertThrows(ParkingLotEmptyException.class, () -> lot.pickUp("ka-07-2919"));
     }
 
     @Test
     @DisplayName("getCarsByColour() throws CarNotFoundException when no car has the colour")
-    public void testgetCarsByColourException(){
-        ParkingManagementService.slotSize = 2;
-        ParkingManagementService park = new ParkingManagementService();
-        ParkingManagementService.parkingList.add(new ParkedCars("KA-07-2913","blue",1));
-        ParkingManagementService.parkingList.add(new ParkedCars("KA-07-2914","green",2));
-        Assertions.assertThrows(CarNotFoundException.class,()->{
-            park.getCarsByColour("red");
-        });
+    void getCarsByColourRejectsUnknownColour() throws Exception {
+        ParkingManagementService lot = blueAndGreen();
+        assertThrows(CarNotFoundException.class, () -> lot.getCarsByColour("red"));
     }
 
     @Test
     @DisplayName("getCarsByColour() succeeds when a car has the colour")
-    public void testgetCarsByColour(){
-        ParkingManagementService.slotSize = 2;
-        ParkingManagementService park = new ParkingManagementService();
-        ParkingManagementService.parkingList.add(new ParkedCars("KA-07-2913","blue",1));
-        ParkingManagementService.parkingList.add(new ParkedCars("KA-07-2914","green",2));
-        Assertions.assertDoesNotThrow(()->{
-            park.getCarsByColour("blue");
-        });
+    void getCarsByColourFindsCar() throws Exception {
+        ParkingManagementService lot = blueAndGreen();
+        assertDoesNotThrow(() -> lot.getCarsByColour("blue"));
     }
 
     @Test
     @DisplayName("getSlotByCarNumber() succeeds for a parked car")
-    public void testgetSlotByCarNumber() throws Exception {
-        ParkingManagementService.slotSize = 2;
-        ParkingManagementService park = new ParkingManagementService();
-        ParkingManagementService.parkingList.clear();
-        ParkingManagementService.parkingList.add(new ParkedCars("KA-07-2913","blue",1));
-        ParkingManagementService.parkingList.add(new ParkedCars("KA-07-2914","green",2));
-        Assertions.assertDoesNotThrow(()->{
-            park.getSlotByCarNumber("KA-07-2914");
-        });
+    void getSlotByCarNumberFindsCar() throws Exception {
+        ParkingManagementService lot = blueAndGreen();
+        assertDoesNotThrow(() -> lot.getSlotByCarNumber("ka-07-2914"));
     }
 
     @Test
-    @DisplayName("getSlotByCarNumber() reports an unknown number plate as NullPointerException")
-    // Pins current behaviour: a miss surfaces as NullPointerException, not CarNotFoundException.
-    public void testgetSlotByCarNumberException() throws Exception {
-        ParkingManagementService.slotSize = 2;
-        ParkingManagementService park = new ParkingManagementService();
-        ParkingManagementService.parkingList.clear();
-        ParkingManagementService.parkingList.add(new ParkedCars("KA-07-2913","blue",1));
-        ParkingManagementService.parkingList.add(new ParkedCars("KA-07-2914","green",2));
-        Assertions.assertThrows(NullPointerException.class,()->{
-            park.getSlotByCarNumber("KA-07-2918");
-        });
+    @DisplayName("getSlotByCarNumber() throws CarNotFoundException for an unknown number plate")
+    void getSlotByCarNumberRejectsUnknownCar() throws Exception {
+        ParkingManagementService lot = blueAndGreen();
+        assertThrows(CarNotFoundException.class, () -> lot.getSlotByCarNumber("ka-07-2918"));
     }
 
     @Test
     @DisplayName("getSlotsByCarColour() throws CarNotFoundException when no car has the colour")
-    public void getSlotsByColourException(){
-        ParkingManagementService.slotSize = 2;
-        ParkingManagementService park = new ParkingManagementService();
-        ParkingManagementService.parkingList.add(new ParkedCars("KA-07-2913","blue",1));
-        ParkingManagementService.parkingList.add(new ParkedCars("KA-07-2914","green",2));
-        Assertions.assertThrows(CarNotFoundException.class,()->{
-            park.getSlotsByCarColour("red");
-        });
+    void getSlotsByCarColourRejectsUnknownColour() throws Exception {
+        ParkingManagementService lot = blueAndGreen();
+        assertThrows(CarNotFoundException.class, () -> lot.getSlotsByCarColour("red"));
     }
 
     @Test
-    @DisplayName("Colour lookup succeeds when a car has the colour")
-    // Note: despite its name, this test calls getCarsByColour(), not getSlotsByCarColour().
-    public void getSlotsByColour(){
-        ParkingManagementService.slotSize = 2;
-        ParkingManagementService park = new ParkingManagementService();
-        ParkingManagementService.parkingList.add(new ParkedCars("KA-07-2913","blue",1));
-        ParkingManagementService.parkingList.add(new ParkedCars("KA-07-2914","green",2));
-        Assertions.assertDoesNotThrow(()->{
-            park.getCarsByColour("blue");
-        });
+    @DisplayName("parkingStatus() lists cars by slot number after a slot is reused, then empty slots")
+    void statusListsCarsBySlot() throws Exception {
+        ParkingManagementService lot = lotWith(4, "a red", "b blue", "c green d white");
+        lot.pickUp("a");
+        lot.registration();
+
+        assertEquals(List.of(
+                "Parking lot status..............................",
+                "Slot No. Car Number    Colour",
+                "1        d    white",
+                "2        b    blue",
+                "3        c    green",
+                "Slot number 4 is empty"), printedBy(lot::parkingStatus));
     }
 
+    /** Runs an operation and returns the lines it printed. */
+    private static List<String> printedBy(Executable operation) {
+        PrintStream originalOut = System.out;
+        ByteArrayOutputStream captured = new ByteArrayOutputStream();
+        System.setOut(new PrintStream(captured, true, StandardCharsets.UTF_8));
+        try {
+            assertDoesNotThrow(operation);
+        } finally {
+            System.setOut(originalOut);
+        }
+        return captured.toString(StandardCharsets.UTF_8).lines().toList();
+    }
+
+    @Test
+    @DisplayName("getSlotsByCarColour() prints the slot of every car with the colour")
+    void getSlotsByCarColourPrintsSlots() throws Exception {
+        ParkingManagementService lot = lotWith(3, "a white", "b black", "c white");
+        assertEquals(List.of("Slots with Cars colour white are ", "1", "3"),
+                printedBy(() -> lot.getSlotsByCarColour("white")));
+    }
 }

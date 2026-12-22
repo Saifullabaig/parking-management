@@ -1,7 +1,6 @@
 package com.parkingmanagement;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTimeoutPreemptively;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -18,12 +17,10 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
-import com.parkingmanagement.service.ParkingManagementService;
-
 /**
  * Console-level behaviour of {@link ParkingManagement}: lot sizing and running a whole
  * session from piped input. {@code System.in}/{@code System.out} are swapped per test
- * and restored afterwards; the shared static car list is cleared first.
+ * and restored afterwards.
  */
 class ParkingManagementTest {
 
@@ -33,7 +30,6 @@ class ParkingManagementTest {
 
     @BeforeEach
     void captureConsole() {
-        ParkingManagementService.parkingList.clear();
         System.setOut(new PrintStream(captured, true, StandardCharsets.UTF_8));
     }
 
@@ -50,15 +46,14 @@ class ParkingManagementTest {
     @Test
     @DisplayName("Lot size prompt rejects non-numeric, negative and zero input, then accepts 4")
     void slotRegistrationRetriesAfterInvalidAndNonPositiveInput() {
-        assertTrue(ParkingManagement.slotRegistration(new Scanner("abc -2 0 4")));
-        assertEquals(4, ParkingManagementService.slotSize);
+        assertEquals(4, ParkingManagement.slotRegistration(new Scanner("abc -2 0 4")));
         assertEquals(3, output().split("Please enter a valid number", -1).length - 1);
     }
 
     @Test
-    @DisplayName("Lot size prompt returns false when input ends")
+    @DisplayName("Lot size prompt returns 0 when input ends")
     void slotRegistrationReportsEndOfInput() {
-        assertFalse(ParkingManagement.slotRegistration(new Scanner("")));
+        assertEquals(0, ParkingManagement.slotRegistration(new Scanner("")));
     }
 
     @Test
@@ -67,16 +62,37 @@ class ParkingManagementTest {
         // Regression: separate readers on System.in swallowed piped input, and
         // end of input made the menu loop spin forever.
         String session = "2\n1\nKA-01 white\n1\nKA-02 black\n3\n4\nka-02\n2\nKA-01\n";
-        System.setIn(new ByteArrayInputStream(session.getBytes(StandardCharsets.UTF_8)));
+        String out = runSession(session);
 
-        assertTimeoutPreemptively(Duration.ofSeconds(5), () -> ParkingManagement.main(new String[0]));
-
-        String out = output();
         assertTrue(out.contains("Successfully created 2 parking lots"), out);
         assertTrue(out.contains("Slot Number=1"), out);
         assertTrue(out.contains("Slot Number=2"), out);
         assertTrue(out.contains("Car is parked in slot number 2"), out);
         assertTrue(out.contains("Leave 1"), out);
-        assertEquals(1, ParkingManagementService.parkingList.size());
+    }
+
+    @Test
+    @DisplayName("Parking the same car twice prints an error and the session carries on")
+    void duplicateCarIsReportedAndSessionContinues() {
+        String out = runSession("2\n1\nKA-01 white\n1\nka-01\n4\nka-01\n");
+
+        assertTrue(out.contains("Car with this number is already parked"), out);
+        assertTrue(out.contains("Car is parked in slot number 1"), out);
+    }
+
+    /** Runs {@code main} on the given input and returns everything it printed. */
+    private String runSession(String session) {
+        System.setIn(new ByteArrayInputStream(session.getBytes(StandardCharsets.UTF_8)));
+        assertTimeoutPreemptively(Duration.ofSeconds(5), () -> ParkingManagement.main(new String[0]));
+        return output();
+    }
+
+    @Test
+    @DisplayName("A non-numeric menu choice shows the menu again instead of ending the session")
+    void nonNumericMenuChoiceRepromptsAndContinues() {
+        String out = runSession("1\nabc\n1\nKA-01 white\n");
+
+        assertTrue(out.contains("Please Enter a valid number"), out);
+        assertTrue(out.contains("Slot Number=1"), out);
     }
 }
