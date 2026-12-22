@@ -25,25 +25,27 @@ On start-up the program asks for the number of slots, then shows a numbered menu
 
 | Choice | Action | Asks for | Prints |
 | --- | --- | --- | --- |
-| `1` | Park a car | registration, colour | The car and its slot, or `Sorry, parking lot is full` (and then doesn't ask for a registration) |
+| `1` | Park a car | registration, colour | The car and its slot, or `Sorry, parking lot is full` (and then doesn't ask for a registration). A registration that is already in the lot gets `Car with this number is already parked`, before the colour is asked for |
 | `2` | Car leaves | registration | `Leave <slot>`, or an error if the car isn't there or the lot is empty |
-| `3` | Lot status | nothing | Every parked car with its slot, then each empty slot |
+| `3` | Lot status | nothing | Every parked car by slot number, then each empty slot |
 | `4` | Find a car's slot | registration | `Car is parked in slot number <slot>` |
 | `5` | Registrations by colour | colour | Every parked car of that colour |
 | `6` | Slots by colour | colour | Every slot holding a car of that colour |
 | `7` | Exit | nothing | nothing |
 
-Each value is read as one whitespace-separated token, so registrations and colours can't contain spaces. A non-numeric menu choice ends the program, an out-of-range number prints `Please enter a valid number` and shows the menu again, and the program also exits cleanly when its input runs out.
+Each value is read as one whitespace-separated token, so registrations and colours can't contain spaces. A non-numeric or out-of-range menu choice prints an error and shows the menu again. The program exits cleanly when its input runs out.
 
 ## Example session
 
-A 3-slot lot: three cars park, a fourth is turned away, one car leaves, then each query runs once. Save this as `session.txt`, one value per line:
+A 3-slot lot: three cars park (one of them tries to park twice), a fourth is turned away, one car leaves, then each query runs, and a mistyped menu choice is asked for again. Save this as `session.txt`, one value per line:
 
 ```text
 3
 1
 KA-01-HH-1234
 White
+1
+KA-01-HH-1234
 1
 KA-01-BB-0001
 Black
@@ -62,6 +64,7 @@ white
 white
 4
 MH-04-AY-1111
+exit
 7
 ```
 
@@ -77,6 +80,9 @@ ParkedCar:
 Car Number=ka-01-hh-1234
 Car Colour=white
 Slot Number=1
+.................................
+Enter car number:
+Car with this number is already parked
 .................................
 Enter car number:
 Enter car colour:
@@ -119,6 +125,8 @@ Slots with Cars colour white are
 Enter car number
 No Car with this number was found in parking lot
 .................................
+Please Enter a valid number
+.................................
 ```
 
 ## How it works
@@ -130,9 +138,8 @@ classDiagram
         -run(Scanner, ParkingManagementService)
     }
     class ParkingManagementService {
-        +List~ParkedCars~ parkingList$
-        +int slotSize$
-        +boolean[] parkingStatus
+        ~List~ParkedCars~ parkingList
+        ~boolean[] parkingStatus
         +registration()
         +getSlot() int
         +pickUp(String carNum)
@@ -147,20 +154,22 @@ classDiagram
         -int slotNumber
     }
     class ParkingSlotFullException
+    class DuplicateCarException
     class ParkingLotEmptyException
     class CarNotFoundException
     ParkingManagement --> ParkingManagementService : one shared Scanner
     ParkingManagementService "1" o-- "0..n" ParkedCars
     ParkingManagementService ..> ParkingSlotFullException : throws
+    ParkingManagementService ..> DuplicateCarException : throws
     ParkingManagementService ..> ParkingLotEmptyException : throws
     ParkingManagementService ..> CarNotFoundException : throws
 ```
 
 `ParkingManagement` is the console front end. It reads the lot size, runs the menu loop and catches the service's checked exceptions, printing their message so one failed command never ends the session.
 
-`ParkingManagementService` is the lot itself. It keeps the parked cars in a list and a `boolean[]` of which slots are taken. Parking scans that array from slot 1 and takes the first free index, which is what makes "lowest free slot first" fall out naturally, and is plenty fast for a lot this size. Leaving a car removes it from the list and clears its flag, so that slot is the first one the next scan finds.
+`ParkingManagementService` is the lot itself. Each instance is its own lot. It keeps the parked cars in a list and a `boolean[]` of which slots are taken. Parking scans that array from slot 1 and takes the first free index, which is what makes "lowest free slot first" fall out naturally, and is plenty fast for a lot this size. Leaving a car removes it from the list and clears its flag, so that slot is the first one the next scan finds.
 
-`ParkedCars` is a plain value object (registration, colour, slot), and the three exceptions cover a full lot, an empty lot and a registration or colour that matches nothing.
+`ParkedCars` is a plain value object (registration, colour, slot), and the four exceptions cover a full lot, a car that is already parked, an empty lot and a registration or colour that matches nothing.
 
 ### Design notes
 
@@ -194,13 +203,13 @@ The program reads from standard input only and takes no command-line arguments.
 
 ## Testing
 
-There are 23 JUnit 5 tests across three classes, and each one has a `@DisplayName` that reads as a sentence, so the test report doubles as a spec.
+There are 28 JUnit 5 tests across three classes, and each one has a `@DisplayName` that reads as a sentence, so the test report doubles as a spec.
 
 | Test class | Tests | What it covers |
 | --- | ---: | --- |
-| `ParkingManagementTest` | 3 | Lot size validation (non-numeric, negative, zero), end of input at the prompt, and a full piped session from start to finish |
-| `service.ParkingManagementServiceTest` | 15 | Each service operation and its error cases: full lot, empty lot, unknown registration, unknown colour, slot bookkeeping |
-| `service.RegistrationTest` | 5 | Parking through real input: lowest-slot order and lower-casing, a full lot, reuse of a freed slot, input ending mid-registration, the last car leaving |
+| `ParkingManagementTest` | 5 | Lot size validation (non-numeric, negative, zero), end of input at the prompt, a full piped session from start to finish, and sessions that carry on after a duplicate car or a mistyped menu choice |
+| `service.ParkingManagementServiceTest` | 16 | Each service operation and its error cases: full lot, empty lot, unknown registration, unknown colour, slot bookkeeping, status order, and that two lots share nothing |
+| `service.RegistrationTest` | 7 | Parking through real input: lowest-slot order and lower-casing, a full lot, a duplicate registration, a car coming back, reuse of a freed slot, input ending mid-registration, the last car leaving |
 
 ```bash
 mvn test
@@ -214,7 +223,7 @@ mvn test
 └── src
     ├── main/java/com/parkingmanagement
     │   ├── ParkingManagement.java          # console entry point and menu loop
-    │   ├── exception/                      # the three domain exceptions
+    │   ├── exception/                      # the four domain exceptions
     │   ├── model/ParkedCars.java           # parked-car value object
     │   └── service/ParkingManagementService.java   # slot allocation and queries
     └── test/java/com/parkingmanagement
@@ -224,11 +233,9 @@ mvn test
 
 ## Known limitations
 
-These are deliberate leftovers from the 2020 design, documented in the code rather than quietly fixed:
-
-- The parked-car list and the lot size are `static`, so every service instance shares them. Tests reset the list between cases to cope. A fresh version would make the lot an ordinary object.
-- Lot status lists cars in the order they arrived, not by slot number, so after a slot is reused the listing can read 1, 3, 2.
-- Looking up an unknown registration (choice `4`) is reported through a `NullPointerException` internally. The user still sees a sensible message, but it's the first thing I'd clean up.
+- The service prints its results instead of returning them. Splitting the two is where I'd take it next.
+- The colour queries list cars in the order they arrived, not by slot number.
+- Nothing is saved. The lot is gone when the program exits.
 - It isn't thread-safe, which is fine for a single attendant at a console.
 
 ## License
