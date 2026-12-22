@@ -1,11 +1,10 @@
 # parking-management
 
+<picture><source media="(prefers-color-scheme: dark)" srcset=".github/assets/banner-dark.svg"><img src=".github/assets/banner-light.svg" width="100%" alt="A parking lot with eight numbered slots. Slots 1, 3, 4 and 5 are taken, so the arriving car is sent to slot 2, the lowest free one."></picture>
+
 A console parking-lot manager in plain Java: cars take the nearest free slot, leave by registration number, and can be looked up by registration or colour.
 
-![Java](https://img.shields.io/badge/Java-17-orange?logo=openjdk)
-![Maven](https://img.shields.io/badge/build-Maven-C71A36?logo=apachemaven)
-![JUnit](https://img.shields.io/badge/JUnit%205-23%20tests-25A162?logo=junit5)
-![License](https://img.shields.io/badge/license-MIT-lightgrey)
+Java 17 · Maven · JUnit 5 · MIT license
 
 I wrote this in 2020 as my take on the classic "parking lot" design kata, the kind of exercise that shows up as a take-home or a first-round coding task. In 2026 I came back to it: moved it to a standard Maven layout on Java 17, fixed how it reads piped input, documented every class and gave each test a name that says what it proves. The design is still the 2020 one, and I've kept it that way on purpose. The "Known limitations" section below is where I'd take it next.
 
