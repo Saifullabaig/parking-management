@@ -6,7 +6,7 @@ A console parking-lot manager in plain Java: cars take the nearest free slot, le
 
 Java 17 · Maven · JUnit 5 · MIT license
 
-I wrote this in 2020 as my take on the classic "parking lot" design kata, the kind of exercise that shows up as a take-home or a first-round coding task. In 2026 I came back to it: moved it to a standard Maven layout on Java 17, fixed how it reads piped input, documented every class and gave each test a name that says what it proves. The design is still the 2020 one, and I've kept it that way on purpose. The "Known limitations" section below is where I'd take it next.
+I wrote this in 2020 as my take on the classic "parking lot" design kata, the kind of exercise that shows up as a take-home or a first-round coding task. In 2026 I came back to it: moved it to a standard Maven layout on Java 17, fixed how it reads piped input, documented every class and gave each test a name that says what it proves. The overall shape is still the 2020 one, but each lot now keeps its own state instead of sharing static fields, and duplicate registrations are turned away. The "Known limitations" section below is where I'd take it next.
 
 ## The problem
 
